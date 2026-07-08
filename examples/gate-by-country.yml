@@ -1,0 +1,45 @@
+name: Gate deploy by proxy/country
+
+# Example: block a deploy job when the triggering IP is a known proxy, or is
+# not from an allowed country. Adapt the IP source (repository_dispatch
+# payload, an input, a header captured upstream, etc.) to your workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      client_ip:
+        description: 'IP address that triggered this deploy'
+        required: true
+
+jobs:
+  check-ip:
+    runs-on: ubuntu-latest
+    outputs:
+      is_proxy: ${{ steps.ipdata.outputs.is_proxy }}
+      country_code: ${{ steps.ipdata.outputs.country_code }}
+    steps:
+      - name: Look up client IP
+        id: ipdata
+        uses: IPDataInfo/ipdata-action@v1
+        with:
+          ip: ${{ github.event.inputs.client_ip }}
+          # api_key: ${{ secrets.IPDATA_API_KEY }}   # optional, for higher limits
+
+      - name: Block known proxies
+        if: steps.ipdata.outputs.is_proxy == 'true'
+        run: |
+          echo "::error::Deploy blocked: ${{ github.event.inputs.client_ip }} is a known proxy"
+          exit 1
+
+      - name: Restrict to allowed countries
+        if: steps.ipdata.outputs.country_code != 'US' && steps.ipdata.outputs.country_code != 'CA'
+        run: |
+          echo "::error::Deploy blocked: country '${{ steps.ipdata.outputs.country_code }}' is not allowed"
+          exit 1
+
+  deploy:
+    needs: check-ip
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy
+        run: echo "Deploying — IP passed proxy/country checks."

@@ -1,0 +1,59 @@
+name: 'IPData.info IP Lookup'
+description: >-
+  Look up geolocation, ASN, and threat/proxy flags for an IP address using the
+  free ipdata.info API. No signup required for the public endpoint (50
+  req/min); add an API key for higher limits.
+author: 'ipdata.info'
+
+branding:
+  icon: 'map-pin'
+  color: 'blue'
+
+inputs:
+  ip:
+    description: 'IPv4 or IPv6 address to look up.'
+    required: true
+  api_key:
+    description: >-
+      Optional ipdata.info API key (recommended: pass via secrets, e.g.
+      ${{ secrets.IPDATA_API_KEY }}). Omit for free-tier anonymous lookups.
+    required: false
+    default: ''
+  host:
+    description: 'API host to query.'
+    required: false
+    default: 'https://ipdata.info'
+
+outputs:
+  country:
+    description: 'Full country name (e.g. "United States").'
+    value: ${{ steps.lookup.outputs.country }}
+  country_code:
+    description: 'ISO 3166-1 alpha-2 country code (e.g. "US").'
+    value: ${{ steps.lookup.outputs.country_code }}
+  asn:
+    description: 'Autonomous System Number (e.g. 15169).'
+    value: ${{ steps.lookup.outputs.asn }}
+  asn_org:
+    description: 'ASN organization name (e.g. "Google LLC").'
+    value: ${{ steps.lookup.outputs.asn_org }}
+  is_proxy:
+    description: 'true/false — whether the IP is a known proxy.'
+    value: ${{ steps.lookup.outputs.is_proxy }}
+  threat_listed:
+    description: 'true/false — whether security.tor/proxy/vpn/hosting is set.'
+    value: ${{ steps.lookup.outputs.threat_listed }}
+  json:
+    description: 'Full raw JSON response from the API.'
+    value: ${{ steps.lookup.outputs.json }}
+
+runs:
+  using: 'composite'
+  steps:
+    - id: lookup
+      shell: bash
+      run: ${{ github.action_path }}/scripts/lookup.sh
+      env:
+        INPUT_IP: ${{ inputs.ip }}
+        INPUT_API_KEY: ${{ inputs.api_key }}
+        INPUT_HOST: ${{ inputs.host }}

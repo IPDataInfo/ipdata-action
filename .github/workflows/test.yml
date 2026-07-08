@@ -1,0 +1,42 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  self-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Look up 8.8.8.8
+        id: ipdata
+        uses: ./
+        with:
+          ip: '8.8.8.8'
+
+      - name: Assert country_code == US
+        run: |
+          echo "country_code: ${{ steps.ipdata.outputs.country_code }}"
+          echo "asn: ${{ steps.ipdata.outputs.asn }}"
+          if [ "${{ steps.ipdata.outputs.country_code }}" != "US" ]; then
+            echo "::error::Expected country_code=US, got '${{ steps.ipdata.outputs.country_code }}'"
+            exit 1
+          fi
+
+      - name: Assert error path fails on bad IP
+        id: bad_ip
+        continue-on-error: true
+        uses: ./
+        with:
+          ip: 'not-an-ip'
+
+      - name: Verify bad-IP step failed
+        run: |
+          if [ "${{ steps.bad_ip.outcome }}" != "failure" ]; then
+            echo "::error::Expected the bad-IP lookup step to fail, but it reported '${{ steps.bad_ip.outcome }}'"
+            exit 1
+          fi
